@@ -1,0 +1,625 @@
+\documentclass[11pt]{amsart}
+\usepackage[margin=1in]{geometry}       % page margins
+\usepackage{setspace}                   % line spacing
+\usepackage{hyperref}                   % clickable links & cross-refs
+\usepackage{booktabs}                   % professional tables
+\usepackage{natbib}                     % citations (author-year)
+\usepackage{graphicx, physics}
+\usepackage{fancyhdr}
+\usepackage{ragged2e}
+\usepackage{amsmath, amsthm, amssymb}
+\usepackage{tikz}
+\usepackage{float}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usetikzlibrary{shapes.geometric, backgrounds, calc, arrows.meta, arrows, positioning, fit}
+\newcommand{\xsfit}{\scriptsize}
+
+\hypersetup{
+    colorlinks = true,
+    linkcolor  = blue,
+    citecolor  = blue,
+    urlcolor   = blue
+}
+\doublespacing
+
+% ============================================================
+%  TITLE MATTER
+% ============================================================
+
+\title[]{%
+    \large{\textbf{An Engineer's Approach to Quantum Computing}}\\[0.2em]
+    \small {Designing an Effective Quantum Computer with Coherent Lasers}%
+}
+
+% ── Authors ─────────────────────────────────────────────────
+% Each author gets their own \author, \address, \email block.
+% amsart renders these visibly below the title.
+% Use \and between authors if listing on one \author line,
+% or give each their own block as shown here.
+
+\author{Zoeb Izzi}
+\address{Quantum Physics \& Optics Lab, Thomas Jefferson High School for Science \& Technology, Alexandria, VA, USA}
+\email{2027ZIzzi@tjhsst.edu}
+
+% ── Corresponding author footnote ───────────────────────────
+% \thanks attaches a footnote to whichever \author it follows.
+% Move it to the right author block above, e.g.:
+%   \author{First Author\thanks{Corresponding author.}}
+\thanks{%
+}
+\date{\today}
+\begin{document}
+    \begin{abstract}
+This paper presents a design for an optical quantum emulator that uses coherent, classical lasers to emulate quantum computations. It uses nonpolarizing beam splitters (NPBS) to generate laser beams that can (with caution) be treated as qubits and, using gates mounted on motorized platforms to manipulate their position, manipulate quantum systems in a manner analogous to a quantum computer. This particular emulator represents unary gates with variations on the angle of half-wave plates and quarter-wave plates, and binary/multinary gates with a module design that uses a polarizing beam splitter (PBS) to split a target beam, apply the appropriate transformations to one of the beams, and use an AOM to route the outcome based on a measurement of the control beam(s). The design is easily scalable because of its motorized architecture and, because it uses classical lasers rather than single-photon generators, has the potential to be far cheaper than most current quantum computers for the class of computations it can be shown to correctly emulate. As a result, it opens the door for small-scale universities and certain high schools with modestly sized optical laboratories to be able to implement and instruct optical quantum computing in their curricula, thus spreading the research of quantum computing further around the world.   
+\end{abstract}
+    \maketitle
+    \newpage
+    \tableofcontents
+    \newpage
+
+    \section{Introduction}
+    \label{sec:Introduction}
+
+    Quantum computing has the potential to revolutionize modern computer science by leveraging the principles behind quantum mechanics to solve computational problems that are impractical for classical computers to solve. However, current systems that support quantum computing typically require cryogenic temperatures, limited noise environments, extremely expensive vacuum ion traps, or single photon sources \citep{postquantum2026}. This has motivated a long-standing interest in using classical analogues to achieve the same effects at a far lower cost.
+
+    A foundational result in this field has been Spreeuw's classical analogy of entanglement, which indicates that a classical light beam distributed across multiple optical modes can be described by similar mathematical structures to those used to describe quantum systems \citep{spreeuw1998, spreeuw2001}. In addition, Kwiat et. al found a way to implement specifically Grover's searching algorithm, designed to find a value in an unsorted list, using only classical Fourier optics \citep{kwiat1999}. Both of these works, however, state that such systems require exponentially increasing the amount of light beams to represent each additional qubit, and that this process does not extend to non-locality \citep{jozsalinden2003}.
+    
+    This paper aims to expand upon these works by providing a design for a quantum emulator that uses coherent classical laser light to emulate the results of quantum circuits. Unlike the fixed networks of optical elements used in previous works, this design uses motorized platforms upon which gates and gate systems are mounted to allow for easy reconfiguration of the optical elements, enabling the implementation of arbitrary quantum circuits via an overhead computer. The design also contains a novel approach to simulating entanglement and non-locality using classical light beams, which allows it to emulate quantum computations without exponentially increasing the amount of light beams. 
+    
+    These features are directed towards the spread of instructional quantum computing to small-scale optical laboratories, but also have applications in research; optical quantum computing, primarily because it does not require cryogenic environments to operate, is a frontrunner in emerging quantum technologies. This design helps pave the way for optical quantum computing to be considered, optimized, and miniaturized to fit as chips inside modern-day devices. 
+
+    It is necessary to state that the design presented here has not been empirically tested. At the time of writing, the author did not have access to the necessary equipment to experimentally verify the design; however, it is based upon well-established principles of quantum optics, and the author is, at the time of writing, actively working with the TJHSST Optics Lab to test the design in a laboratory setting. It is intended to be a proof-of-concept for a scalable, low-cost quantum emulator that can be used to explore the principles of quantum computing and to test quantum algorithms using cheaper classical hardware.
+
+    \section{A Thought Process}
+    \label{sec:A Thought Process}
+
+    It is necessary, before one reads the rest of this paper, to consider a single beam of light, represented below.
+
+    \begin{figure}[H]
+    \centering
+    \begin{tikzpicture}
+        \begin{axis}[
+            width=12cm,
+            height=5.5cm,
+            axis lines=middle,
+            xlabel={$x$},
+            ylabel={$E$},
+            xmin=0, xmax=4*pi,
+            ymin=-1.5, ymax=1.5,
+            xtick=\empty,
+            ytick={-1,1},
+            yticklabels={$-E_0$,$E_0$},
+            axis line style={->},
+            samples=200,
+            domain=0:4*pi,
+            smooth,
+            clip=false
+        ]
+
+            % Transverse wave
+            \addplot[
+                blue,
+                very thick
+            ] {sin(deg(x))};
+
+            % Direction of propagation
+            \draw[->, thick]
+                (axis cs:pi,-1.15) -- (axis cs:3*pi,-1.15)
+                node[midway, below=2pt] {direction of propagation};
+
+        \end{axis}
+    \end{tikzpicture}
+    \caption{Schematic representation of a transverse light wave.}
+    \label{fig:light_wave}
+\end{figure}
+
+At the quantum scale, which most optical quantum computing technologies focus on, this beam of light is made up of photons. Much literature has been written and many inventions have been created with the focus of using these fundamental particles of light as qubits to implement quantum algorithms. The design proposed here, however, hinges on the interpretation of a classical light beam as a collection of an extraordinarily large amount of coherent photons, which allow us to use various Monte Carlo estimation techniques to derive the state of the beam of light.
+
+For the purposes of this paper, it may serve our efforts to define such. At the core of this assumption is that a certain light beam can be split into sections, as shown below:
+
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}
+        \begin{axis}[
+            width=12cm,
+            height=5.5cm,
+            axis lines=middle,
+            xlabel={$x$},
+            ylabel={$E$},
+            xmin=0, xmax=12.566,
+            ymin=-1.5, ymax=1.5,
+            xtick=\empty,
+            ytick={-1,1},
+            yticklabels={$-E_0$,$E_0$},
+            axis line style={->},
+            samples=200,
+            domain=0:12.566,
+            smooth,
+            clip=false
+        ]
+
+            % Transverse wave
+            \addplot[
+                blue,
+                very thick
+            ] {sin(deg(x))};
+
+            % Vertical lines separating the 8 trials
+            \draw[dashed, gray] (axis cs:1.5708,-1.5) -- (axis cs:1.5708,1.5);
+            \draw[dashed, gray] (axis cs:3.1416,-1.5) -- (axis cs:3.1416,1.5);
+            \draw[dashed, gray] (axis cs:4.7124,-1.5) -- (axis cs:4.7124,1.5);
+            \draw[dashed, gray] (axis cs:6.2832,-1.5) -- (axis cs:6.2832,1.5);
+            \draw[dashed, gray] (axis cs:7.8540,-1.5) -- (axis cs:7.8540,1.5);
+            \draw[dashed, gray] (axis cs:9.4248,-1.5) -- (axis cs:9.4248,1.5);
+            \draw[dashed, gray] (axis cs:10.9956,-1.5) -- (axis cs:10.9956,1.5);
+
+            % Trial labels
+            \node[font=\scriptsize] at (axis cs:0.7854,1.5) {Trial 8};
+            \node[font=\scriptsize] at (axis cs:2.3562,1.5) {Trial 7};
+            \node[font=\scriptsize] at (axis cs:3.9270,1.5) {Trial 6};
+            \node[font=\scriptsize] at (axis cs:5.4978,1.5) {Trial 5};
+            \node[font=\scriptsize] at (axis cs:7.0686,1.5) {Trial 4};
+            \node[font=\scriptsize] at (axis cs:8.6394,1.5) {Trial 3};
+            \node[font=\scriptsize] at (axis cs:10.2102,1.5) {Trial 2};
+            \node[font=\scriptsize] at (axis cs:11.7810,1.5) {Trial 1};
+
+            % Direction of propagation
+            \draw[->, thick]
+                (axis cs:3.1416,-1.15) -- (axis cs:9.4248,-1.15)
+                node[midway, below=2pt, font=\scriptsize] {direction of propagation};
+
+            % Optical gate
+            \draw[thick]
+                (axis cs:12.566,-0.45) rectangle (axis cs:12.85,0.45);
+
+            % Optical gate label and arrow
+            \draw[->, thick]
+                (axis cs:12.708,-1.05) -- (axis cs:12.708,-0.5)
+                node[below=20pt, font=\scriptsize] {Optical Gate};
+
+        \end{axis}
+    \end{tikzpicture}
+    \caption{Schematic representation of a transverse light wave divided into eight trials and passing through an optical gate.}
+    \label{fig:light_wave}
+\end{figure}
+Let us assume that there are 2 parallel beams of light in an identical setup, as shown above. We can place different gates on the entirety of both light beams (via wave plates, as discussed below), and then measure the output of each trial. By doing so, we can get an estimate for the output of the entire system, and, by repeating this many times, we can get a good estimate for the overall output of this system. For instance, in the 2 qubit system, if we apply multiple gates and then place polarization detectors at the end of the system, they may detect, for instance, the following data table:
+
+    \begin{table}[H]
+        \centering
+        \caption{Detected polarization states for the 2-qubit system.}
+        \label{tab:detected_polarization}
+        \begin{tabular}{|c|c|c|}
+            \hline
+            Trial & Qubit 1 & Qubit 2 \\
+            \hline
+            1 & Horizontal & Horizontal \\
+            2 & Vertical & Horizontal \\
+            3 & Vertical & Vertical \\
+            4 & Horizontal & Horizontal  \\
+            5 & Horizontal & Horizontal \\
+            6 & Vertical & Horizontal \\
+            7 & Vertical & Vertical \\
+            8 & Horizontal & Horizontal  \\
+            \hline
+        \end{tabular}
+    \end{table}
+
+    From this table, it is clear that we can estimate the output of the system as: \[\ket{\psi} = \frac{1}{\sqrt 2} \ket{HH} + \frac{1}{2}\ket{HV} + \frac{1}{2}\ket{VV}\]
+    Further, by repeating this process many times with more and more qubits, using more and more trials (which directly corresponds to a laser being given more time to emit more photons), we can get a better and better estimate of the output of the system. 
+
+    \section{The Design}
+    \label{sec:Design 2}
+    This design uses coherent lasers to generate a large number of photons that can be manipulated to emulate quantum states. By using a continuous laser source, we can create a high-intensity beam that can be split and routed through various optical elements to perform quantum operations. This approach allows for the generation of many qubits simultaneously, making it more scalable than the current industry standard, which relies on spontaneous parametric down-conversion (SPDC) crystals and single photon generators. Further, standard laboratory lasers are far cheaper than single photon generators, which makes this design far cheaper as well.
+
+    \subsection{Qubit Generation}
+    \label{subsec:Qubit Generation}
+    
+    Using the high powered laser source, we use an array of non-polarizing beam splitters (NPBS) to split the laser beam into multiple paths, each representing a qubit. The polarization of the laser light can be manipulated using wave plates to encode quantum information. Since NPBS does not affect polarization of light, we can use it to generate the "qubits" as needed. The initial beam setup, without loss of generality, can be modeled as follows (using additional NPBS and mirrors to create a larger system as needed):
+
+    \begin{figure}[H]
+        \centering
+        \begin{tikzpicture}[
+    scale=1.5,
+    ray/.style={line width=1.5pt, black, -latex},
+    trans_ray/.style={line width=1.5pt, black!70, -latex},
+    ref_ray/.style={line width=1.5pt, black, -latex},
+    component/.style={draw=red, fill=red!10, thick}, % NPBS Cubes: Red outline, light red fill
+    mirror/.style={draw=black, fill=black!10, thick}   % Mirrors: Black/gray
+]
+
+    % --- STAGE 1 COORDINATES ---
+    \coordinate (LaserStart) at (0,0);
+    \coordinate (PBS1) at (2,0);
+    \coordinate (M1) at (2,-3.5);
+
+    % --- STAGE 2 COORDINATES ---
+    \coordinate (PBS2) at (4.5,0);
+    \coordinate (M2) at (4.5,-1.5);
+    
+    \coordinate (PBS3) at (4.5,-3.5);
+    \coordinate (M3) at (4.5,-5.0);
+
+    % --- OUTPUT TERMINALS ---
+    \coordinate (Out1) at (7,0);
+    \coordinate (Out2) at (7,-1.5);
+    \coordinate (Out3) at (7,-3.5);
+    \coordinate (Out4) at (7,-5.0);
+
+    % ==========================================
+    % STAGE 1: FIRST SPLIT (1 -> 2 Beams)
+    % ==========================================
+
+    % Draw Input Laser Beam
+    \draw[ray] (LaserStart) -- ($(PBS1) - (0.4,0)$) node[midway, above, black, font=\small] {Initial Beam};
+    \draw[ray] ($(PBS1) - (0.4,0)$) -- (PBS1);
+
+    % Draw NPBS 1
+    \draw[component] ($(PBS1) - (0.4,0.4)$) rectangle ($(PBS1) + (0.4,0.4)$);
+    \draw[red, thick] ($(PBS1) - (0.4,0.4)$) -- ($(PBS1) + (0.4,0.4)$);
+    \node[black, font=\small\bfseries] at ($(PBS1) + (0,0.6)$) {NPBS};
+
+    % Top Path (Straight to Stage 2)
+    \draw[trans_ray] (PBS1) -- (PBS2);
+
+    % Bottom Path (Down to Mirror 1)
+    \draw[ref_ray] (PBS1) -- (M1);
+
+    % Mirror 1
+    \begin{scope}[shift={(M1)}]
+        \draw[mirror, rotate=-45] (-0.5,-0.05) rectangle (0.5,0.05);
+        \foreach \x in {-0.4,-0.2,0,0.2,0.4} {
+            \draw[black!60, thin, rotate=-45] (\x, -0.05) -- (\x-0.1, -0.15);
+        }
+    \end{scope}
+
+    % Bottom Path (Redirected to Stage 2)
+    \draw[ref_ray] (M1) -- (PBS3);
+
+
+    % ==========================================
+    % STAGE 2: SECOND SPLIT (2 -> 4 Beams)
+    % ==========================================
+
+    % --- UPPER REPEATER TREE ---
+    % Draw NPBS 2
+    \draw[component] ($(PBS2) - (0.4,0.4)$) rectangle ($(PBS2) + (0.4,0.4)$);
+    \draw[red, thick] ($(PBS2) - (0.4,0.4)$) -- ($(PBS2) + (0.4,0.4)$);
+    \node[black, font=\small\bfseries] at ($(PBS2) + (0,0.6)$) {NPBS};
+
+    % Beam 0 Out (Straight)
+    \draw[trans_ray] (PBS2) -- (Out1) node[right, black, font=\small\bfseries] {0};
+
+    % Beam 1 Down to Mirror 2
+    \draw[ref_ray] (PBS2) -- (M2);
+
+    % Mirror 2
+    \begin{scope}[shift={(M2)}]
+        \draw[mirror, rotate=-45] (-0.5,-0.05) rectangle (0.5,0.05);
+        \foreach \x in {-0.4,-0.2,0,0.2,0.4} {
+            \draw[black!60, thin, rotate=-45] (\x, -0.05) -- (\x-0.1, -0.15);
+        }
+    \end{scope}
+
+    % Beam 1 Out (Redirected)
+    \draw[ref_ray] (M2) -- (Out2) node[right, black, font=\small\bfseries] {1};
+
+
+    % --- LOWER REPEATER TREE ---
+    % Draw NPBS 3
+    \draw[component] ($(PBS3) - (0.4,0.4)$) rectangle ($(PBS3) + (0.4,0.4)$);
+    \draw[red, thick] ($(PBS3) - (0.4,0.4)$) -- ($(PBS3) + (0.4,0.4)$);
+    \node[black, font=\small\bfseries] at ($(PBS3) + (0,0.6)$) {NPBS};
+
+    % Beam 2 Out (Straight)
+    \draw[trans_ray] (PBS3) -- (Out3) node[right, black, font=\small\bfseries] {2};
+
+    % Beam 3 Down to Mirror 3
+    \draw[ref_ray] (PBS3) -- (M3);
+
+    % Mirror 3
+    \begin{scope}[shift={(M3)}]
+        \draw[mirror, rotate=-45] (-0.5,-0.05) rectangle (0.5,0.05);
+        \foreach \x in {-0.4,-0.2,0,0.2,0.4} {
+            \draw[black!60, thin, rotate=-45] (\x, -0.05) -- (\x-0.1, -0.15);
+        }
+    \end{scope}
+
+    % Beam 3 Out (Redirected)
+    \draw[ref_ray] (M3) -- (Out4) node[right, black, font=\small\bfseries] {3};
+
+\end{tikzpicture}
+    \end{figure}
+
+    \subsection{Optical Gate Manipulation}
+    \label{subsec:Optical Gate Manipulation}
+    All of the unary gates (gates that involve only 1 qubit) are standard: X gate represented by a HWP-0, Z-gate represented by HWP-45, Hadamard by HWP-22.5, Y gate represented by QWP-45 and HWP-45 \citep{waveplate_gates2001}. However, this design uses a novel design to simulate the CNOT effect. By introducing a randomization by which the type of control qubit (H,V) and target qubit (unaltered, altered) are outputted probabilistically depending on the relative probabilities of the control qubit, allowing both coherent beams to exist and picking only one to go through, we preserve the (simulated) entanglement effect of the CNOT gate. Here, this is shown by not allowing the target qubit without the $X$ gate to be outputted if the control qubit ouputs $\ket{V}$, and vice versa. This design is more physically intensive, as it requires a lot of mirrors and beam splitters to ensure that the qubits are outputted in the correct order, but it offers a version of a CNOT gate that can be accomplished in almost any undergraduate or higher level optical laboratory. We represent it as follows:
+    
+\begin{figure}[htbp]
+    \centering
+    \begin{tikzpicture}[
+        scale=1.2,
+        control_ray/.style={line width=1.5pt, purple, -latex},
+        target_ray/.style={line width=1.5pt, blue, -latex},
+        combined_ctrl_ray/.style={line width=2pt, purple!80!black, -latex},
+        combined_tgt_ray/.style={line width=2pt, blue!80!black, -latex},
+        component/.style={draw=black, fill=gray!10, thick, minimum width=1.2cm, minimum height=0.8cm, align=center},
+        aom/.style={draw=orange!80!black, fill=orange!10, thick, minimum width=1.4cm, minimum height=1.2cm, align=center}
+    ]
+
+        % --- Control Module (Top) ---
+        \node[aom] (AOM_Ctrl) at (3.8, 2.0) {Control AOM\\Selector};
+
+        \coordinate (C_In_Raw) at (-0.8, 2.4);
+        \coordinate (C_In_Mod) at (-0.8, 1.6);
+        \coordinate (C_Out) at (8.2, 2.0);
+
+        % Control Direct Paths
+        \draw[control_ray] (C_In_Raw) -- ($(AOM_Ctrl.west) + (0, 0.4)$)
+            node[pos=0.25, above, black, font=\scriptsize] {Control Path $C_0$};
+
+        \draw[control_ray] (C_In_Mod) -- ($(AOM_Ctrl.west) + (0, -0.4)$)
+            node[pos=0.25, below, black, font=\scriptsize] {Control Path $C_1$};
+
+        % Control Output
+        \draw[combined_ctrl_ray] (AOM_Ctrl.east) -- (C_Out)
+            node[pos=0.55, above=2pt, black, font=\scriptsize, align=left] {Time Slot 1: Passes $C_0$ \\ Time Slot 2: Passes $C_1$};
+
+
+        % --- Centered Synchronization Clock ---
+        \node[draw=purple!80!black, fill=purple!10, dashed, thick, rounded corners, font=\scriptsize, align=center, inner sep=5pt] 
+            (Clock) at (3.8, 0.3) {Master Temporal\\Clock Generator};
+
+
+        % --- Target Module (Bottom - Shifted down to y = -1.4 for extra spacing) ---
+        \node[aom] (AOM_Tgt) at (3.8, -1.4) {Target AOM\\Selector};
+        \node[component] (X_Gate) at (1.0, -1.8) {X Gate\\(HWP)};
+
+        \coordinate (T_In_Raw) at (-0.8, -1.0);
+        \coordinate (T_In_Mod) at (-0.8, -1.8);
+        \coordinate (T_Out) at (8.2, -1.4);
+
+        % Target Inputs
+        \draw[target_ray] (T_In_Raw) -- ($(AOM_Tgt.west) + (0, 0.4)$)
+            node[pos=0.18, above, black, font=\scriptsize] {Identity $T$};
+
+        \draw[target_ray] (T_In_Mod) -- (X_Gate.west)
+            node[pos=0, below=4pt, black, font=\scriptsize] {Raw Target $T$};
+        \draw[target_ray] (X_Gate.east) -- ($(AOM_Tgt.west) + (0, -0.4)$)
+            node[pos=0.85, below=4pt, black, font=\scriptsize] {\hspace{5mm}Flipped Target $T_{\text{flip}}$};
+
+        % Target Output
+        \draw[combined_tgt_ray] (AOM_Tgt.east) -- (T_Out)
+            node[pos=0.55, above=2pt, black, font=\scriptsize, align=left] {Time Slot 1: Passes $T$ \\ Time Slot 2: Passes $T_{\text{flip}}$};
+
+
+        % --- Straight Vertical Synchronized Clock Signals ---
+        \draw[dashed, thick, ->, >=stealth, purple!80!black] (Clock.north) -- (AOM_Ctrl.south)
+            node[midway, right=2pt, font=\scriptsize, text=purple!90!black] {Control RF Trigger};
+
+        \draw[dashed, thick, ->, >=stealth, blue!80!black] (Clock.south) -- (AOM_Tgt.north)
+            node[midway, right=2pt, font=\scriptsize, text=blue!90!black] {Target RF Trigger};
+
+    \end{tikzpicture}
+    \caption{Synchronized dual-beam temporal selection routing featuring aligned Control and Target AOM selectors with increased vertical clearance for RF trigger routing.}
+    \label{fig:synchronized_dual_aom_spaced}
+\end{figure}
+    Over a sufficiently large time interval (assuming the control qubit is in a superposition of $\ket{H}$ and $\ket{V}$), the target qubit will be flipped with probability $p$ and passed unchanged with probability $1-p$, where $p$ is the probability of the control qubit being in the $\ket{V}$ state. This effectively simulates the CNOT operation, as the target qubit's state is conditionally modified based on the control qubit's state.
+
+    To confirm, let's assume the control qubit is in a superposition state $\ket{\psi_C} = \alpha\ket{H} + \beta\ket{V}$, and the target qubit is in state $\ket{\psi_T} = \gamma \ket{H} + \delta \ket{V}$. The target qubit is initially in state $\ket{\psi_T}$. After the X gate is applied, we have 2 targets, one of which is $\ket{\psi_T} = \gamma \ket{H} + \delta \ket{V}$ and the other of which is $\ket{\psi_T'} = \delta \ket{H} + \gamma \ket{V}$. The AOM then selects one of these two targets based on the control qubit's state. If the control qubit is in state $\ket{H}$, the AOM will select $\ket{\psi_T}$, and if the control qubit is in state $\ket{V}$, the AOM will select $\ket{\psi_T'}$. Over time, this results in the target qubit being flipped with probability $|\beta|^2$ and passed unchanged with probability $|\alpha|^2$, resulting in a state expressed by:
+    \[\ket{CNOT} = \alpha\ket{\psi_T} + \beta\ket{\psi_T'} = \alpha\gamma\ket{HH} + \alpha\delta\ket{HV} + \beta\delta\ket{VH} + \beta\gamma\ket{VV}\] Because this is the same as a traditional CNOT gate's quantum state, this effectively simulates the CNOT operation. We can preserve the phase of the control qubit ($\alpha, \beta$) by re-emitting it in the correct direction and with the correct attached phase from the CNOT emitter, the information from which was only easily gleaned because of the classical, coherent laser setup. And, since these are coherent light beams, we need only ensure that the timing is synchronized, which the AOM specifically is useful for. Moreover, the detectors can simply be those that detect if light is being shined in (combined with a PBS, this will tell us the polarization of the light). 
+
+    There are many variations to how one can determine the exact wavefunction of the control qubit, one of which is below:
+\begin{figure}[htbp]
+\centering
+
+    \begin{tikzpicture}[
+    scale=1.2, 
+    every node/.style={transform shape},
+    component/.style={draw, thick, fill=yellow!10, minimum width=1.0cm, minimum height=1.6cm, align=center, font=\small\sffamily},
+    detector/.style={draw, thick, fill=red!10, minimum width=1.2cm, minimum height=1.2cm, font=\small\sffamily, align=center}
+]
+
+    % --- Input Beam & Label ---
+    \draw[-{Latex[length=3mm, width=2mm]}, red, ultra thick] (-1.5,0) -- (0.8,0);
+    \node[anchor=south west, font=\small\sffamily\bfseries] at (-1.5,0.2) {Input Beam};
+    \node[anchor=north west, font=\scriptsize\sffamily, text=gray] at (-1.5,-0.1) {Temporal Modes};
+
+    % --- Pockels Cell ---
+    \node[component] (pc) at (1.5,0) {Pockels\\Cell};
+    
+    % --- Dynamic Voltage Controller ---
+    % --- Intermediate Beam Label ---
+    \draw[-{Latex[length=2mm, width=1.5mm]}, red, thick] (2.1,0) -- (5.2,0);
+    \node[anchor=south, font=\scriptsize\sffamily] at (2.95,0.1) {\hspace{2mm}Basis Shifted};
+
+    \node[detector] (detH) at (5.2,0) {Photodetector};
+
+    \end{tikzpicture}
+\caption{Detector setup for the CNOT measurement module.}
+\label{fig:cnot-detector}
+\end{figure}
+
+A laser can then re-emit the light in the correct polarization state and phase depending on the measurement outcome, which makes it possible to continue the computation with the correct state and make the entire CNOT system possible. The general detectors can be made identically, and using the detectors in the right manner, we're able to figure out which results occur with which probabilities and with the results of the other "qubits", we can find the final states of the system with minimal external computation. 
+
+To sum up, a full circuit would look like:
+
+\begin{figure}[htbp]
+    \centering
+    \begin{tikzpicture}[
+        scale=0.85,
+        every node/.style={transform shape},
+        laser_ray/.style={line width=2pt, red!80!black, -latex},
+        control_ray/.style={line width=1.5pt, purple, -latex},
+        target_ray/.style={line width=1.5pt, blue, -latex},
+        combined_ctrl_ray/.style={line width=2pt, purple!80!black, -latex},
+        combined_tgt_ray/.style={line width=2pt, blue!80!black, -latex},
+        component/.style={draw=black, fill=gray!10, thick, minimum width=1.4cm, minimum height=0.9cm, align=center, font=\scriptsize},
+        pockels/.style={draw=black, fill=yellow!10, thick, minimum width=1.2cm, minimum height=1.2cm, align=center, font=\scriptsize},
+        aom/.style={draw=orange!80!black, fill=orange!10, thick, minimum width=1.6cm, minimum height=1.1cm, align=center, font=\scriptsize},
+        pbs/.style={draw=blue!80!black, fill=blue!15, thick, rectangle, minimum size=0.8cm, font=\scriptsize},
+        npbs/.style={draw=green!60!black, fill=green!15, thick, rectangle, minimum size=0.8cm, font=\scriptsize},
+        detector/.style={draw=black, fill=red!10, thick, minimum width=1.3cm, minimum height=0.9cm, align=center, font=\tiny\sffamily},
+        jump_tag/.style={draw=black!70, fill=gray!15, rounded corners=3pt, font=\tiny\bfseries, inner sep=2.5pt}
+    ]
+
+        % =========================================================
+        % TOP ROW: STAGES I - IV (PREPARATION TO BINARY CNOT)
+        % =========================================================
+        
+        % STAGE I: INITIAL NPBS SPLIT
+        \node[draw=red!80!black, fill=red!10, thick, minimum width=1.5cm, minimum height=0.9cm, font=\scriptsize, align=center] 
+            (Laser) at (0, 0) {Laser Source\\(633 nm)};
+        
+        \node[npbs] (NPBS_Init) at (2.0, 0) {NPBS};
+        \draw[laser_ray] (Laser.east) -- (NPBS_Init.west);
+
+        % STAGE II: ARBITRARY SINGLE-QUBIT GATES
+        \node[component] (U_A) at (4.5, 2.0) {Arbitrary Gate $U_1$\\ (QWP-HWP)};
+        \node[component] (U_B) at (4.5, -2.0) {Arbitrary Gate $U_2$\\ (QWP-HWP)};
+
+        \draw[control_ray] (NPBS_Init.north) |- (U_A.west) 
+            node[pos=0.6, above, font=\scriptsize, black] {Beam 1};
+        \draw[target_ray] (NPBS_Init.south) |- (U_B.west) 
+            node[pos=0.6, below, font=\scriptsize, black] {Beam 2};
+
+        % STAGE III: DUAL-BEAM SPLITTING
+        \node[pbs] (PBS_C) at (7.2, 2.0) {PBS};
+        \node[pbs] (PBS_T) at (7.2, -2.0) {PBS};
+
+        \draw[control_ray] (U_A.east) -- (PBS_C.west);
+        \draw[target_ray] (U_B.east) -- (PBS_T.west);
+
+        \node[component] (X_Gate) at (9.2, -3.2) {X Gate\\(HWP $45^\circ$)};
+
+        % STAGE IV: SYNCHRONIZED AOM SELECTORS & MASTER CLOCK
+        \node[aom] (AOM_Ctrl) at (12.2, 2.0) {Control AOM\\Selector};
+        \node[aom] (AOM_Tgt) at (12.2, -2.0) {Target AOM\\Selector};
+
+        % Control Direct Dual-Beam Routing
+        \draw[control_ray] (PBS_C.north) |- ($(AOM_Ctrl.west) + (0, 0.35)$) 
+            node[pos=0.7, above, font=\scriptsize, black] {Path $C_0$};
+        \draw[control_ray] (PBS_C.south) |- ($(AOM_Ctrl.west) + (0, -0.35)$) 
+            node[pos=0.7, below, font=\scriptsize, black] {Path $C_1$};
+
+        % Target Dual-Beam Routing (Cleaned up right-angle paths)
+        \draw[target_ray] (PBS_T.north) |- ($(AOM_Tgt.west) + (0, 0.35)$) 
+            node[pos=0.7, above, font=\scriptsize, black] {Identity $T$};
+        \draw[target_ray] (PBS_T.south) |- (X_Gate.west);
+        
+        \draw[target_ray] (X_Gate.east) -- ++(0.4, 0) |- ($(AOM_Tgt.west) + (0, -0.35)$)
+            node[pos=0.25, below=13pt, font=\scriptsize, black] {\hspace{15mm}Flipped $T_{\text{flip}}$};
+
+        % Centered Master Clock
+        \node[draw=purple!80!black, fill=purple!10, dashed, thick, rounded corners, font=\scriptsize, align=center, inner sep=5pt] 
+            (Clock) at (12.2, 0) {Master Temporal\\Clock Generator};
+
+        \draw[dashed, thick, ->, >=stealth, purple!80!black] (Clock.north) -- (AOM_Ctrl.south)
+            node[midway, right=2pt, font=\scriptsize, text=purple!90!black] {Control RF};
+        \draw[dashed, thick, ->, >=stealth, blue!80!black] (Clock.south) -- (AOM_Tgt.north)
+            node[midway, right=2pt, font=\scriptsize, text=blue!90!black] {Target RF};
+
+        % TOP ROW TERMINATION
+        \node[jump_tag] (TagA_Out) at (14.2, 2.0) {A};
+        \node[jump_tag] (TagB_Out) at (14.2, -2.0) {B};
+
+        \draw[combined_ctrl_ray] (AOM_Ctrl.east) -- (TagA_Out.west);
+        \draw[combined_tgt_ray] (AOM_Tgt.east) -- (TagB_Out.west);
+
+        % Top Row Dividers
+        \draw[gray!30, dashed, thick] (3.2, -3.8) -- (3.2, 3.2);
+        \draw[gray!30, dashed, thick] (5.8, -3.8) -- (5.8, 3.2);
+        \draw[gray!30, dashed, thick] (10.6, -3.8) -- (10.6, 3.2);
+
+        % Top Row Stage Labels
+        \node[font=\scriptsize\bfseries, align=center] at (1.6, 3.0) {I. NPBS Setup};
+        \node[font=\scriptsize\bfseries, align=center] at (4.5, 3.0) {II. Arbitrary Gates};
+        \node[font=\scriptsize\bfseries, align=center] at (8.1, 3.0) {III. Dual Splitting};
+        \node[font=\scriptsize\bfseries, align=center] at (12.2, 3.0) {IV. CNOT Gate};
+
+
+        % =========================================================
+        % BOTTOM ROW: STAGE V (POCKELS CELL + PBS DETECTION MODULE)
+        % =========================================================
+
+        % BOTTOM ROW REAPPEARANCE NODES
+        \node[jump_tag] (TagA_In) at (0, -6.0) {A};
+        \node[jump_tag] (TagB_In) at (0, -8.5) {B};
+
+        % POCKELS CELLS
+        \node[pockels] (PC_Ctrl) at (2.5, -6.0) {Pockels\\Cell};
+        \node[pockels] (PC_Tgt) at (2.5, -8.5) {Pockels\\Cell};
+
+        \draw[combined_ctrl_ray] (TagA_In.east) -- (PC_Ctrl.west);
+        \draw[combined_tgt_ray] (TagB_In.east) -- (PC_Tgt.west);
+
+        % PBS MEASUREMENT SPLITTERS
+        \node[pbs] (PBS_Det_C) at (5.5, -6.0) {PBS};
+        \node[pbs] (PBS_Det_T) at (5.5, -8.5) {PBS};
+
+        \draw[combined_ctrl_ray] (PC_Ctrl.east) -- (PBS_Det_C.west)
+            node[midway, above, font=\tiny, black] {Basis Shifted};
+        \draw[combined_tgt_ray] (PC_Tgt.east) -- (PBS_Det_T.west)
+            node[midway, above, font=\tiny, black] {Basis Shifted};
+
+        % DETECTORS
+        \node[detector] (Det_C) at (8.5, -6.0) {Detector};
+        \node[detector] (Det_T) at (8.5, -8.5) {Detector};
+
+        \draw[combined_ctrl_ray] (PBS_Det_C.east) -- (Det_C.west)
+            node[midway, above, font=\tiny, black] {$H$-Pol};
+        \draw[combined_tgt_ray] (PBS_Det_T.east) -- (Det_T.west)
+            node[midway, above, font=\tiny, black] {$H$-Pol};
+
+        % Bottom Row Stage Labels
+        \node[font=\scriptsize\bfseries, align=center] at (5.5, -4.4) {V. Detection Module (Pockels Cell + PBS)};
+
+    \end{tikzpicture}
+    \caption{A sample full-pipeline 2 qubit structure.}
+    \label{fig:revised_pipeline}
+\end{figure}
+
+
+
+\subsection{Engineering Trade-offs and Limitations}
+    \label{sec:Engineering Trade-offs and Limitations}
+Considering an AOM of 100 MHz, we can achieve a temporal resolution of 10 ns. This allows for precise control over the timing of the target qubit's passage through the AOM, ensuring that it is either flipped or passed unchanged based on the control qubit's state. The temporal selection mechanism effectively simulates the CNOT operation by leveraging the timing of the control and target beams, and while it does require future CNOTs to use more time to set their probabilities, the nanoscale timing allows the overall computation to still be extremely efficient. The main drawback to this design is the exponential growth factor, where the amount of time required to perform a computation grows exponentially with the number of qubitsand the amount of hardware required to implement such grows at a rate dependent on the algorithm (typically exponentially). However, the amount of time needed starts so low that even up until around 30-40 qubits, the time required is still extremely low (on the order of milliseconds to seconds, even a handful of hours at the high end). Further, the amount of hardware required is still far cheaper than that of a true quantum computer, and the cost of this design is far lower than that of a true quantum computer. 
+
+
+% ============================================================
+%  6. DISCUSSION
+% ============================================================
+\section{Discussion}
+\label{sec:Discussion}
+
+The designs presented above rely on a key assumption: that the interaction module truly preserves the coherent phase relationships necessary for entanglement to be truly emulated. If true, this design would be a significant step forward in quantum emulation, as it would allow for (at least some) quantum algorithms to be implemented using classical optics at a scale viable for small scale optical laboratories. However, if the interaction module instead produces a correlated yet not truly entangled state, the design would only have use as a quantum-inspired optical accelerator for classical computation, rather than a device capable of emulating quantum computation in the general sense. We discuss both possibilities below.
+
+\subsection{Arguments for Validity}
+
+The state described above in the design step is a coherent state, and is a mathematically inseparable state, which imply that it is a properly entangled (or simulated to be such) state. Though the qubit for the control is measured, it is also true that the qubit is re-emitted in the same phase, timing, and polarization as it should be to correlate (simulating entanglement) exactly with the target qubit. At first glance, this seems to break the infamous "No-Cloning" theorem of quantum mechanics; however, upon closer inspection, the state has merely been sampled enough times such that, using Monte Carlo estimation techniques, it has been regenerated. Based upon the math that was used to derive this setup, it should too be emulating an entangled state, which would greatly increase its applicability with respect to quantum computing and emulating quantum computations at a far lower cost than quantum computers. Moreover, the Monte Carlo techniques used to estimate the entirety of control and target states are real and true methods of finding entire states, including phase, from classical beams of light emulating quantum computers. 
+
+
+\subsection{Counterarguments against Validity}
+The interaction module's routing decision is driven by a measurement of the control beam's polarization state. Under the standard quantum-mechanical treatment of measurement, such a measurement destroys the information contained within, and the subsequent target-routing step fits the formal definition of Local Operations and Classical Communication (LOCC). A standard result in quantum information theory establishes that entanglement cannot be created by LOCC \citep{bennett1996}, regardless of how many such operations are used or how precisely the classical information is measured. If this theorem applies to the module as implemented, the resulting joint state should decompose as a probability-weighted mixture of product states and should satisfy the CHSH inequality \citep{clauser1969}, $|S|\le2$, rather than approach the $2\sqrt2$ bound achievable by a genuinely entangled state \citep{tsirelson1980}. A related result specific to this optical setting is that linear-optical circuits acting on coherent states are efficiently simulable by a classical computer \citep{bartlettsanders2002}, which would place a hard ceiling on this design's computational power relative to universal quantum computation regardless of the outcome of the entanglement question.
+
+\subsection{Broader Implications}
+
+If the interaction module is found to preserve the coherent phase relationships necessary for entanglement, this design would represent a significant step forward in the emulation of quantum circuits using classical optics. It would allow for the implementation of certain quantum algorithms in a laboratory setting without the need for a full-scale quantum computer, potentially accelerating research and education in quantum information science. \\If, however, the interaction module is found to produce only classically correlated states, the design would still have value as a quantum-inspired optical accelerator for classical computation. In this case, it could be used to explore the boundaries of classical and quantum computation, providing insights into the nature of entanglement and the limitations of classical emulation.
+
+
+\section{Conclusion}
+\label{sec:Conclusion}
+
+This paper has presented the design of a motorized, reconfigurable optical bench quantum emulator design using coherent classical laser light, with single-qubit gates implemented via motorized waveplates and two-qubit interaction gates implemented via an AOM-based timing module. We have agreed that it is yet undetermined whether this design truly emulates entanglement, and that experimental validation is required, which the author is pursuing in follow-up work conducted with the TJHSST Optics Lab. However, we believe that the design does indeed preserve entanglement or some semblance of such because of its ability to preserve the phase of the control qubit and the inseparability of the resulting state.
+
+Regardless of the outcome of that test, the engineering contribution of a low-cost, fully reconfigurable optical platform that can implement arbitrary circuits easily,is real and independently useful, either as a step toward classical emulation of bounded-entanglement quantum circuits or as a general-purpose optical accelerator for classical stochastic computation. We intend for this paper to serve as the design and theoretical foundation, with the forthcoming experimental paper serving as the direct empirical test of the central open question raised here.
+
+%  REFERENCES
+% ============================================================
+
+    \bibliographystyle{plainnat}     % swap for: apalike, plain, ieee, apa
+%
+\bibliography{references}
+
+
+\end{document}
