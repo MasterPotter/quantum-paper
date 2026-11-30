@@ -8,6 +8,7 @@ Further, if anything about this paper is not up to scratch/unclear/raises questi
 
 Thanks, and happy reading!
 
+-masterpotter (zoeb izzi)
+
 p.s. for full edit history, please go to another repository of mine called "TJ-notes" and go to "Electrodynamics & Quantum Physics"/"Problem Sets"/"PSLaser" and you will find the entire LaTeX file, along with the pdf that is the compilation of the LaTeX code
 
--masterpotter (zoeb izzi)
